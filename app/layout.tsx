@@ -28,7 +28,14 @@ const fontMono = JetBrains_Mono({
   display: "swap",
 });
 
+const baseUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "https://esethotel.com");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(baseUrl),
   title: {
     default: "Eset Hotel | Luxury Stays in Addis Ababa",
     template: "%s | Eset Hotel",
@@ -46,9 +53,16 @@ export const metadata: Metadata = {
     title: "Eset Hotel — Luxury Stays in Addis Ababa",
     description:
       "Modern luxury meets Ethiopian warmth. Book direct for the best rates.",
+    url: "/",
     type: "website",
     locale: "en_US",
     siteName: "Eset Hotel",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Eset Hotel — Luxury Stays in Addis Ababa",
+    description:
+      "Modern luxury meets Ethiopian warmth. Book direct for the best rates.",
   },
 };
 
