@@ -29,11 +29,19 @@ const fontMono = localFont({
   display: "swap",
 });
 
-const baseUrl =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  (process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : "https://esethotel.com");
+const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+const isLocalUrl =
+  !rawAppUrl ||
+  rawAppUrl.includes("localhost") ||
+  rawAppUrl.includes("127.0.0.1");
+
+const baseUrl = !isLocalUrl
+  ? rawAppUrl
+  : process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "https://esethotel.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
