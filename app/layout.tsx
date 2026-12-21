@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Funnel_Display, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -8,22 +8,23 @@ import "./globals.css";
    - fontDisplay: headings & display copy (font-display / font-heading)
    - fontMono:    eyebrows, labels, data (font-mono)
    ───────────────────────────────────────────────────────────────────────── */
-const fontSans = Inter({
-  subsets: ["latin"],
+const fontSans = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
   variable: "--font-sans",
   display: "swap",
 });
 
-const fontDisplay = Funnel_Display({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+const fontDisplay = localFont({
+  src: "./fonts/funnel-display-latin.woff2",
+  weight: "300 800",
   variable: "--font-display",
   display: "swap",
 });
 
-const fontMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const fontMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "100 800",
   variable: "--font-mono",
   display: "swap",
 });
