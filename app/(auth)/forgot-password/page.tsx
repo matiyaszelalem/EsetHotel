@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Hotel, AlertCircle, CheckCircle, ArrowLeft, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle, ArrowLeft, Loader2 } from 'lucide-react'
+import { Logo } from '@/components/ui/logo'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -39,13 +40,8 @@ export default function ForgotPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-[420px]">
         <div className="mb-10 flex flex-col items-center">
-          <Link href="/" className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-primary">
-              <Hotel size={20} className="text-primary-foreground" />
-            </div>
-            <span className="font-display text-[22px] font-semibold tracking-[-1px] text-foreground">
-              Eset Hotel
-            </span>
+          <Link href="/" className="mb-4">
+            <Logo size="lg" />
           </Link>
           <p className="text-sm text-muted-foreground">Password Reset</p>
         </div>
@@ -82,6 +78,8 @@ export default function ForgotPasswordPage() {
                   <input
                     id="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

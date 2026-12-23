@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Search, Calendar, Users, MapPin, Loader2, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react'
+import { Logo } from '@/components/ui/logo'
 import { formatDualPriceCompact, fetchEtbRate } from '@/lib/dual-pricing'
 
 interface Booking {
@@ -29,6 +30,7 @@ interface Booking {
 
 export default function BookingLookupPage() {
   const [referenceId, setReferenceId] = useState('')
+  const [email, setEmail] = useState('')
   const [booking, setBooking] = useState<Booking | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -41,7 +43,7 @@ export default function BookingLookupPage() {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!referenceId.trim()) return
+    if (!referenceId.trim() || !email.trim()) return
 
     setLoading(true)
     setError('')
@@ -49,7 +51,9 @@ export default function BookingLookupPage() {
     setSearched(true)
 
     try {
-      const res = await fetch(`/api/bookings/lookup?reference=${encodeURIComponent(referenceId.trim())}`)
+      const res = await fetch(
+        `/api/bookings/lookup?reference=${encodeURIComponent(referenceId.trim())}&email=${encodeURIComponent(email.trim())}`
+      )
       const data = await res.json()
 
       if (!res.ok) {
@@ -85,9 +89,14 @@ export default function BookingLookupPage() {
     <div className="min-h-screen bg-background pt-32 pb-24">
       <div className="mx-auto max-w-[700px] px-6">
 
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to Home
-        </Link>
+        <div className="mb-8 flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft size={16} /> Back to Home
+          </Link>
+          <Link href="/" aria-label="Eset Hotel Home">
+            <Logo size="sm" />
+          </Link>
+        </div>
 
         <div className="rounded-[24px] border border-border bg-card shadow-sm overflow-hidden">
           {/* Header */}
@@ -108,13 +117,21 @@ export default function BookingLookupPage() {
                 type="text"
                 value={referenceId}
                 onChange={(e) => setReferenceId(e.target.value.toUpperCase())}
-                placeholder="ESET-XXXXXX"
+                placeholder="ESH-XXXX-XXXX"
                 className="flex-1 rounded-[10px] border border-border bg-background px-5 py-3.5 text-sm font-mono tracking-wider uppercase focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                required
+              />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Booking email"
+                className="flex-1 rounded-[10px] border border-border bg-background px-5 py-3.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
                 required
               />
               <button
                 type="submit"
-                disabled={loading || !referenceId.trim()}
+                disabled={loading || !referenceId.trim() || !email.trim()}
                 className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-primary px-6 py-3.5 text-sm font-medium text-primary-foreground hover:bg-primary-dark disabled:opacity-60 transition-all"
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}

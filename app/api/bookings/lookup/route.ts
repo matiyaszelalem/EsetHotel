@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { queryOne, query } from '@/lib/db'
+import { getCurrentUser, isStaffRole } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const referenceId = searchParams.get('reference')
+    const email = searchParams.get('email')?.trim()
 
     if (!referenceId) {
       return NextResponse.json({ error: 'Reference ID is required' }, { status: 400 })
+    }
+
+    const user = await getCurrentUser()
+    const isStaff = !!user && isStaffRole(user.role)
+
+    if (!isStaff && !email) {
+      return NextResponse.json({ error: 'Booking email is required for verification' }, { status: 400 })
     }
 
     const booking = await queryOne<{
@@ -29,7 +38,12 @@ export async function GET(request: NextRequest) {
       source: string
       created_at: string
       updated_at: string
-    }>('SELECT * FROM booking WHERE reference_id = $1', [referenceId])
+    }>(
+      isStaff
+        ? 'SELECT * FROM booking WHERE reference_id = $1'
+        : 'SELECT * FROM booking WHERE reference_id = $1 AND LOWER(guest_email) = LOWER($2)',
+      isStaff ? [referenceId] : [referenceId, email!]
+    )
 
     if (!booking) {
       return NextResponse.json({ error: 'Booking not found' }, { status: 404 })

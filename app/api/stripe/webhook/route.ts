@@ -3,10 +3,20 @@ import Stripe from 'stripe'
 import { headers } from 'next/headers'
 import { queryOne, transaction } from '@/lib/db'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_mock', { apiVersion: '2026-05-27.dahlia' })
-const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET || 'whsec_mock'
+function getStripeConfig(): { stripe: Stripe; endpointSecret: string } {
+  const key = process.env.STRIPE_SECRET_KEY
+  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET
+  if ((!key || !endpointSecret) && process.env.NODE_ENV === 'production') {
+    throw new Error('STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are required in production')
+  }
+  return {
+    stripe: new Stripe(key || 'sk_test_mock', { apiVersion: '2026-08-26.dahlia' }),
+    endpointSecret: endpointSecret || 'whsec_mock',
+  }
+}
 
 export async function POST(req: Request) {
+  const { stripe, endpointSecret } = getStripeConfig()
   const body = await req.text()
   const sig = (await headers()).get('stripe-signature') as string
 
@@ -47,62 +57,57 @@ export async function POST(req: Request) {
           )
           if (!roomType) throw new Error('Room type not found')
 
-          const bookedRoomIds = await tx.query<{ room_id: string }>(
-            `SELECT DISTINCT br.room_id FROM booking_room br
-             JOIN booking b ON b.id = br.booking_id
-             JOIN room r ON r.id = br.room_id
-             WHERE b.status NOT IN ('CANCELLED')
-             AND r.room_type_id = $1
-             AND b.check_in < $3
-             AND b.check_out > $2`,
+          const lockedRoom = await tx.queryOne<{ id: string; room_number: string }>(
+            `SELECT r.id, r.room_number
+             FROM room r
+             WHERE r.room_type_id = $1
+               AND r.status != 'MAINTENANCE'
+               AND NOT EXISTS (
+                 SELECT 1 FROM booking_room br
+                 JOIN booking b ON b.id = br.booking_id
+                 WHERE br.room_id = r.id
+                   AND b.status NOT IN ('CANCELLED', 'NO_SHOW', 'CHECKED_OUT')
+                   AND b.check_in < $3
+                   AND b.check_out > $2
+               )
+             ORDER BY r.room_number ASC
+             LIMIT 1
+             FOR UPDATE OF r SKIP LOCKED`,
             [roomType.id, meta.checkIn, meta.checkOut]
           )
-          const bookedIds = bookedRoomIds.map(br => br.room_id)
-          const availableRooms = bookedIds.length > 0
-            ? await tx.query<{ id: string; room_number: string }>(
-                `SELECT id, room_number FROM room
-                 WHERE room_type_id = $1 AND status != 'MAINTENANCE' AND id != ALL($2)`,
-                [roomType.id, bookedIds]
-              )
-            : await tx.query<{ id: string; room_number: string }>(
-                `SELECT id, room_number FROM room
-                 WHERE room_type_id = $1 AND status != 'MAINTENANCE'`,
-                [roomType.id]
-              )
+          if (!lockedRoom) throw new Error('No rooms available')
 
-          if (availableRooms.length === 0) throw new Error('No rooms available')
-
-          const roomIds = [availableRooms[0].id]
-          const locked = await tx.query<{ id: string }>(
-            `SELECT id FROM room
-             WHERE id = ANY($1) AND status = 'AVAILABLE'
-             FOR UPDATE SKIP LOCKED`,
-            [roomIds]
-          )
-          if (locked.length !== roomIds.length) throw new Error('Room locked by another booking')
+          let promoCodeId: string | null = null
+          if (meta.promoCode) {
+            const promo = await tx.queryOne<{ id: string }>(
+              `UPDATE promo_code
+               SET used_count = used_count + 1
+               WHERE code = $1
+                 AND active = true
+                 AND (usage_limit IS NULL OR used_count < usage_limit)
+               RETURNING id`,
+              [meta.promoCode]
+            )
+            promoCodeId = promo?.id || null
+          }
 
           const b = await tx.queryOne<{ id: string; reference_id: string }>(
             `INSERT INTO booking (reference_id, guest_name, guest_email, guest_phone,
               special_requests, check_in, check_out, guests, status, payment_method,
-              total_price, applied_tax_rate, source)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'CONFIRMED', 'stripe', $9, $10, 'DIRECT')
+              total_price, promo_code_id, applied_tax_rate, source)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'CONFIRMED', 'stripe', $9, $10, $11, 'DIRECT')
              RETURNING id, reference_id`,
             [
               meta.referenceId, meta.guestName, meta.guestEmail,
               meta.guestPhone || null, meta.specialRequests || null,
               meta.checkIn, meta.checkOut, parseInt(meta.guests || '1'),
-              ((session.amount_total || 0) / 100), parseFloat(meta.taxRate || '0.15'),
+              ((session.amount_total || 0) / 100), promoCodeId, parseFloat(meta.taxRate || '0.15'),
             ]
           )
 
           await tx.execute(
             'INSERT INTO booking_room (booking_id, room_id, price_per_night) VALUES ($1, $2, $3)',
-            [b!.id, availableRooms[0].id, parseFloat(meta.basePrice || '0')]
-          )
-
-          await tx.execute(
-            "UPDATE room SET status = 'RESERVED' WHERE id = $1",
-            [availableRooms[0].id]
+            [b!.id, lockedRoom.id, parseFloat(meta.basePrice || '0')]
           )
 
           await tx.execute(
@@ -118,10 +123,12 @@ export async function POST(req: Request) {
         await createNotification(
           'PAYMENT_RECEIVED',
           'Payment Confirmed',
-          `$${amount} received — ref: ${meta.referenceId}`,
+          `Stripe payment of $${amount} received for ${meta.referenceId}`,
           meta.referenceId
         )
-      } catch {}
+      } catch (e) {
+        console.error('Failed to create notification:', e)
+      }
     }
   }
 

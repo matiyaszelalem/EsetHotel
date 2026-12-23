@@ -114,7 +114,7 @@ export default function BookingDetail() {
 
       await fetchBooking()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     } finally {
       setActionLoading(false)
     }

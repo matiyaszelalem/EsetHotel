@@ -192,7 +192,7 @@ export default function BookingsManagement() {
 
       fetchBookings()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 
@@ -488,24 +488,24 @@ export default function BookingsManagement() {
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <p className="text-xs text-primary font-medium">{checkIn} – {checkOut}</p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
                       {booking.status === 'CONFIRMED' && (
-                        <button onClick={() => handleUpdateStatus(booking.id, 'CHECKED_IN')} className="p-1.5 text-warning hover:bg-warning/10 rounded-lg transition-colors" title="Check In">
-                          <ConciergeBell size={14} />
+                        <button onClick={() => handleUpdateStatus(booking.id, 'CHECKED_IN')} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-warning hover:bg-warning/10 rounded-lg transition-colors" title="Check In" aria-label="Check In">
+                          <ConciergeBell size={16} />
                         </button>
                       )}
                       {booking.status === 'CHECKED_IN' && (
-                        <button onClick={() => handleUpdateStatus(booking.id, 'CHECKED_OUT', 'COMPLETED')} className="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors" title="Check Out">
-                          <Check size={14} />
+                        <button onClick={() => handleUpdateStatus(booking.id, 'CHECKED_OUT', 'COMPLETED')} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-success hover:bg-success/10 rounded-lg transition-colors" title="Check Out" aria-label="Check Out">
+                          <Check size={16} />
                         </button>
                       )}
                       {['CONFIRMED', 'PENDING'].includes(booking.status) && (
-                        <button onClick={async () => { if (await confirm('Cancel this booking?')) handleUpdateStatus(booking.id, 'CANCELLED') }} className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors" title="Cancel">
-                          <X size={14} />
+                        <button onClick={async () => { if (await confirm('Cancel this booking?')) handleUpdateStatus(booking.id, 'CANCELLED') }} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-destructive hover:bg-destructive/10 rounded-lg transition-colors" title="Cancel" aria-label="Cancel booking">
+                          <X size={16} />
                         </button>
                       )}
-                      <Link href={`/dashboard/bookings/${booking.id}`} className="p-1.5 text-muted-foreground hover:bg-muted rounded-lg transition-colors">
-                        <Eye size={14} />
+                      <Link href={`/dashboard/bookings/${booking.id}`} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:bg-muted rounded-lg transition-colors" aria-label="View booking details">
+                        <Eye size={16} />
                       </Link>
                     </div>
                   </div>

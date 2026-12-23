@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Hotel, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react'
+import { Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react'
+import { Logo } from '@/components/ui/logo'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -51,13 +52,8 @@ export default function RegisterPage() {
         
         {/* Logo */}
         <div className="mb-8 flex flex-col items-center">
-          <Link href="/" className="mb-3 flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-primary">
-              <Hotel size={20} className="text-primary-foreground" />
-            </div>
-            <span className="font-display text-[22px] font-semibold tracking-[-1px] text-foreground">
-              Eset Hotel
-            </span>
+          <Link href="/" className="mb-3">
+            <Logo size="lg" />
           </Link>
           <p className="text-xs text-muted-foreground">Guest Member Portal</p>
         </div>

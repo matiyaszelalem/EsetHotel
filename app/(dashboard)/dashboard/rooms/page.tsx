@@ -131,9 +131,9 @@ export default function RoomsManagement() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to save iCal URL')
-      alert(`Imported ${data.imported} bookings, skipped ${data.skipped}`)
+      setIcalResults(`Imported ${data.imported} bookings, skipped ${data.skipped}`)
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setIcalResults(`Sync error: ${err.message || 'An error occurred'}`)
     } finally {
       setIcalLoading(prev => ({ ...prev, [roomTypeId]: false }))
     }
@@ -234,7 +234,7 @@ export default function RoomsManagement() {
 
       fetchData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 
@@ -250,7 +250,7 @@ export default function RoomsManagement() {
       }
       fetchData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 
@@ -475,7 +475,7 @@ export default function RoomsManagement() {
                       <button 
                         onClick={() => {
                           navigator.clipboard.writeText(`${window.location.origin}/api/ical/export/${rt.id}`)
-                          alert('iCal URL Copied to clipboard')
+                          setIcalResults('iCal URL copied to clipboard')
                         }}
                         className="px-2 py-1 text-[11px] bg-primary-light text-primary font-semibold rounded border border-primary/20 hover:bg-primary-light/80 transition-colors"
                       >

@@ -96,7 +96,7 @@ export default function TestimonialsManagement() {
 
       fetchTestimonials()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 
@@ -114,7 +114,7 @@ export default function TestimonialsManagement() {
 
       fetchTestimonials()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 

@@ -21,7 +21,7 @@ export default function HeroEditorPage() {
     title: '',
     subtitle: '',
     ctaText: '',
-    imageUrl: '/images/hero.png',
+    imageUrl: '/images/hero-background.png',
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -157,7 +157,7 @@ export default function HeroEditorPage() {
                 type="text"
                 value={heroContent.imageUrl}
                 onChange={(e) => setHeroContent(prev => ({ ...prev, imageUrl: e.target.value }))}
-                placeholder="/images/hero.png"
+                placeholder="/images/hero-background.png"
                 className="w-full text-sm rounded-lg border border-border bg-muted px-3.5 py-2.5 focus:bg-background focus:border-primary focus:outline-none transition-all"
               />
               <p className="text-[10px] text-slate-400">Path relative to the public directory, or a full URL.</p>

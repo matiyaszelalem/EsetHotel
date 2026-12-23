@@ -18,6 +18,7 @@ import {
 import Link from 'next/link'
 import { generateInvoice } from '@/lib/pdf'
 import { useConfirm } from '@/hooks/use-confirm'
+import { StatusBanner, type NoticeState } from '@/components/ui/confirm-dialog'
 
 interface BookingRoom {
   room: {
@@ -54,6 +55,7 @@ export default function MyBookingsPage() {
   const [modifyText, setModifyText] = useState('')
   const [modifyLoading, setModifyLoading] = useState(false)
   const [modifyError, setModifyError] = useState('')
+  const [notice, setNotice] = useState<NoticeState | null>(null)
 
   const fetchBookings = async () => {
     setLoading(true)
@@ -92,7 +94,7 @@ export default function MyBookingsPage() {
 
       fetchBookings()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setNotice({ type: 'error', message: err.message || 'An error occurred' })
     } finally {
       setActionLoading(null)
     }
@@ -119,7 +121,10 @@ export default function MyBookingsPage() {
       setModifyBookingId(null)
       setModifyText('')
       fetchBookings()
-      alert('Modification request submitted successfully. The hotel staff will contact you shortly.')
+      setNotice({
+        type: 'success',
+        message: 'Modification request submitted successfully. The hotel staff will contact you shortly.',
+      })
     } catch (err: any) {
       setModifyError(err.message || 'An error occurred')
     } finally {
@@ -171,6 +176,8 @@ export default function MyBookingsPage() {
           <ArrowUpRight size={16} />
         </Link>
       </div>
+
+      <StatusBanner notice={notice} onDismiss={() => setNotice(null)} />
 
       {error && (
         <div className="flex items-center gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">

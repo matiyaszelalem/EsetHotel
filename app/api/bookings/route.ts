@@ -1,12 +1,6 @@
-import crypto from 'crypto'
 import { NextResponse } from 'next/server'
-import { query, queryOne, transaction } from '@/lib/db'
-
-function generateReferenceId(): string {
-  const part1 = crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase()
-  const part2 = crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase()
-  return `ESH-${part1}-${part2}`
-}
+import { queryOne, transaction } from '@/lib/db'
+import { calculateBookingQuote, generateReferenceId, validateStayDates } from '@/lib/booking-utils'
 
 export async function POST(req: Request) {
   try {
@@ -32,28 +26,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    const checkIn = new Date(checkInStr)
-    const checkOut = new Date(checkOutStr)
-
-    if (isNaN(checkIn.getTime()) || isNaN(checkOut.getTime())) {
-      return NextResponse.json({ error: 'Invalid date format' }, { status: 400 })
+    const dateCheck = validateStayDates(checkInStr, checkOutStr)
+    if (!dateCheck.valid) {
+      return NextResponse.json({ error: dateCheck.error }, { status: 400 })
     }
-
-    const today = new Date()
-    today.setUTCHours(0, 0, 0, 0)
-
-    if (checkIn < today) {
-      return NextResponse.json({ error: 'Check-in date cannot be in the past' }, { status: 400 })
-    }
-
-    if (checkOut <= checkIn) {
-      return NextResponse.json({ error: 'Check-out must be after check-in' }, { status: 400 })
-    }
-
-    const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / 86400000)
-    if (nights < 1) {
-      return NextResponse.json({ error: 'Minimum stay is 1 night' }, { status: 400 })
-    }
+    const { checkIn, checkOut, nights } = dateCheck
 
     const rawGuests = parseInt(guests)
     const guestCount = !isNaN(rawGuests) && rawGuests >= 1 ? rawGuests : 1
@@ -74,54 +51,35 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Room category not found' }, { status: 404 })
     }
 
-    const bookedRoomIds = await query<{ room_id: string }>(
-      `SELECT DISTINCT br.room_id FROM booking_room br
-       JOIN booking b ON b.id = br.booking_id
-       JOIN room r ON r.id = br.room_id
-       WHERE b.status NOT IN ('CANCELLED')
-       AND r.room_type_id = $1
-       AND b.check_in < $3
-       AND b.check_out > $2`,
-      [roomType.id, checkIn.toISOString(), checkOut.toISOString()]
-    )
-
-    const bookedIds = bookedRoomIds.map(br => br.room_id)
-    const availableRooms = bookedIds.length > 0
-      ? await query<{ id: string; room_number: string }>(
-          `SELECT id, room_number FROM room
-           WHERE room_type_id = $1
-           AND status != 'MAINTENANCE'
-           AND id != ALL($2)`,
-          [roomType.id, bookedIds]
-        )
-      : await query<{ id: string; room_number: string }>(
-          `SELECT id, room_number FROM room
-           WHERE room_type_id = $1
-           AND status != 'MAINTENANCE'`,
-          [roomType.id]
-        )
-
-    if (availableRooms.length === 0) {
-      return NextResponse.json({ error: 'No rooms available for the selected dates' }, { status: 400 })
+    if (guestCount > roomType.capacity) {
+      return NextResponse.json({ error: `Room capacity exceeded (max ${roomType.capacity} guests)` }, { status: 400 })
     }
 
-    const assignedRoom = availableRooms[0]
-
-    let booking: { id: string; reference_id: string, guest_name: string, guest_email: string, check_in: string, check_out: string, total_price: number } | null = null
+    let booking: { id: string; reference_id: string; guest_name: string; guest_email: string; check_in: string; check_out: string; total_price: number } | null = null
     for (let attempt = 1; attempt <= 3; attempt++) {
       const refId = generateReferenceId()
       try {
         booking = await transaction(async (tx) => {
-          const roomIds = [assignedRoom.id]
-          const locked = await tx.query<{ id: string }>(
-            `SELECT id FROM room
-              WHERE id = ANY($1)
-                AND status = 'AVAILABLE'
-             FOR UPDATE SKIP LOCKED`,
-            [roomIds]
+          const lockedRoom = await tx.queryOne<{ id: string; room_number: string }>(
+            `SELECT r.id, r.room_number
+             FROM room r
+             WHERE r.room_type_id = $1
+               AND r.status != 'MAINTENANCE'
+               AND NOT EXISTS (
+                 SELECT 1 FROM booking_room br
+                 JOIN booking b ON b.id = br.booking_id
+                 WHERE br.room_id = r.id
+                   AND b.status NOT IN ('CANCELLED', 'NO_SHOW', 'CHECKED_OUT')
+                   AND b.check_in < $3
+                   AND b.check_out > $2
+               )
+             ORDER BY r.room_number ASC
+             LIMIT 1
+             FOR UPDATE OF r SKIP LOCKED`,
+            [roomType.id, checkIn.toISOString(), checkOut.toISOString()]
           )
 
-          if (locked.length !== roomIds.length) {
+          if (!lockedRoom) {
             throw new Error('ROOMS_UNAVAILABLE')
           }
 
@@ -152,16 +110,13 @@ export async function POST(req: Request) {
             discountValue = promoResult.value
           }
 
-          let subtotal = nights * roomType.base_price
-
-          if (discountType === 'PERCENTAGE') {
-            subtotal = parseFloat((subtotal * (1 - discountValue! / 100)).toFixed(2))
-          } else if (discountType === 'FIXED') {
-            subtotal = Math.max(0, subtotal - discountValue!)
-          }
-
-          const taxes = subtotal * taxRate
-          const totalPrice = subtotal + taxes
+          const { totalPrice } = calculateBookingQuote({
+            nights,
+            basePrice: Number(roomType.base_price),
+            taxRate,
+            discountType,
+            discountValue,
+          })
 
           const b = await tx.queryOne<{
             id: string; reference_id: string; guest_name: string; guest_email: string; check_in: string; check_out: string; total_price: number
@@ -191,12 +146,7 @@ export async function POST(req: Request) {
 
           await tx.execute(
             'INSERT INTO booking_room (booking_id, room_id, price_per_night) VALUES ($1, $2, $3)',
-            [b!.id, assignedRoom.id, roomType.base_price]
-          )
-
-          await tx.execute(
-            "UPDATE room SET status = 'RESERVED' WHERE id = $1",
-            [assignedRoom.id]
+            [b!.id, lockedRoom.id, roomType.base_price]
           )
 
           await tx.execute(
@@ -245,7 +195,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, referenceId: booking.reference_id })
   } catch (error) {
     if (error instanceof Error && error.message === 'ROOMS_UNAVAILABLE') {
-      return NextResponse.json({ error: 'Room is no longer available' }, { status: 409 })
+      return NextResponse.json({ error: 'No rooms available for the selected dates' }, { status: 409 })
     }
     if (error instanceof Error && error.message === 'PROMO_INVALID_OR_EXHAUSTED') {
       return NextResponse.json({ error: 'Promo code is invalid, expired, or fully redeemed' }, { status: 400 })

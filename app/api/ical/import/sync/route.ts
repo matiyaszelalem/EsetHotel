@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { query, queryOne, transaction } from '@/lib/db'
+import { requireStaff } from '@/lib/auth'
+import { isAllowedIcalUrl } from '@/lib/booking-utils'
 
 function parseIcsEvents(icsData: string): Array<{
   uid: string
@@ -66,10 +68,8 @@ function parseIcsEvents(icsData: string): Array<{
 }
 
 export async function GET() {
-  const session = null
-  if (false) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const auth = await requireStaff()
+  if (auth.error) return auth.error
 
   try {
     const roomTypes = await query<{ id: string; name: string; base_price: number; capacity: number; ical_import_url: string | null }>(
@@ -79,7 +79,7 @@ export async function GET() {
     const results: { roomTypeId: string; roomTypeName: string; imported: number; skipped: number }[] = []
 
     for (const roomType of roomTypes) {
-      if (!roomType.ical_import_url) continue
+      if (!roomType.ical_import_url || !isAllowedIcalUrl(roomType.ical_import_url)) continue
 
       try {
         const response = await fetch(roomType.ical_import_url)

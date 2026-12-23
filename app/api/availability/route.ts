@@ -82,7 +82,7 @@ export async function GET(request: Request) {
     const availableRoomTypes = roomTypes.map(type => {
       const physicalRooms = roomsByType.get(type.id) || []
       const availablePhysicalRooms = physicalRooms.filter(
-        room => room.status === 'AVAILABLE' && !bookedRoomIds.has(room.id)
+        room => room.status !== 'MAINTENANCE' && !bookedRoomIds.has(room.id)
       )
 
       return {

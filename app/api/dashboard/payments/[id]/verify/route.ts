@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server'
 import { query, queryOne } from '@/lib/db'
-import { getCurrentUser } from '@/lib/auth'
+import { requireStaff } from '@/lib/auth'
 
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getCurrentUser()
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
+    const auth = await requireStaff()
+    if (auth.error) return auth.error
+    const user = auth.user
 
     const { id } = await params
     const { action } = await req.json()

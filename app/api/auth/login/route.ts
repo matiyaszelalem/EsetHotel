@@ -23,7 +23,7 @@ export async function POST(req: Request) {
 
     const user = await queryOne<{
       id: string; name: string; email: string; password_hash: string; role: string; phone: string | null
-    }>('SELECT * FROM "user" WHERE email = $1', [email])
+    }>('SELECT * FROM "user" WHERE LOWER(email) = LOWER($1)', [email.trim()])
 
     if (!user) {
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })

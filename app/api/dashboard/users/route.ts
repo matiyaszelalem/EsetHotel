@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import { query, queryOne } from '@/lib/db'
 import { hash } from 'bcryptjs'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, requireStaff } from '@/lib/auth'
 
 export async function GET() {
+  const auth = await requireStaff()
+  if (auth.error) return auth.error
+
   try {
     const rows = await query(
       `SELECT u.id, u.name, u.email, u.role, u.phone, u.created_at as "createdAt", u.updated_at as "updatedAt",
@@ -21,9 +24,19 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireStaff()
+  if (auth.error) return auth.error
+  if (auth.user.role !== 'SUPER_ADMIN' && auth.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
   try {
     const body = await req.json()
     const { name, email, password, role, phone } = body
+
+    if (role === 'SUPER_ADMIN' && auth.user.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Only super admins can create super admins' }, { status: 403 })
+    }
 
     const existing = await queryOne('SELECT id FROM "user" WHERE email = $1', [email])
     if (existing) return NextResponse.json({ error: 'Email already in use' }, { status: 400 })

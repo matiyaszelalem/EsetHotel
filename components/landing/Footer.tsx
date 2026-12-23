@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { queryOne } from '@/lib/db'
+import { Logo } from '@/components/ui/logo'
 
 function TwitterIcon({ className }: { className?: string }) {
   return (
@@ -79,10 +80,7 @@ export async function Footer() {
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           <div className="flex flex-col items-start">
             <Link href="/" className="inline-flex items-center">
-              <span className="font-display text-[20px] font-bold tracking-[-1.5px]">
-                <span className="text-white">Eset</span>
-                <span className="text-primary">Hotel</span>
-              </span>
+              <Logo variant="onDark" />
             </Link>
             <p className="mt-4 font-sans text-[13px] text-white/40 leading-relaxed">
               Experience the perfect blend of modern luxury and authentic Ethiopian hospitality in the heart of Addis Ababa. Your extraordinary stay awaits.

@@ -115,7 +115,7 @@ export default function OffersManagement() {
 
       fetchData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 
@@ -133,7 +133,7 @@ export default function OffersManagement() {
 
       fetchData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 

@@ -131,7 +131,7 @@ export default function UsersManagement() {
       if (!res.ok) throw new Error('Failed to delete user')
       fetchUsers()
     } catch (err: any) {
-      alert(err.message)
+      setError(err.message || 'Failed to delete user')
     }
   }
 
@@ -251,7 +251,7 @@ export default function UsersManagement() {
                   {editingUser ? `Editing ${editingUser.name}` : 'Create a new STAFF or ADMIN account'}
                 </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Close modal" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted">
                 <X size={18} />
               </button>
             </div>

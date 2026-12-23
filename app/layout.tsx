@@ -84,6 +84,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${fontSans.variable} ${fontDisplay.variable} ${fontMono.variable}`}
+      suppressHydrationWarning
     >
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         {children}

@@ -105,7 +105,7 @@ export default function FrontDeskToday() {
       }
       await fetchFrontDeskData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     } finally {
       setActionLoading(null)
     }
@@ -138,7 +138,7 @@ export default function FrontDeskToday() {
 
       await fetchFrontDeskData()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     } finally {
       setActionLoading(null)
     }

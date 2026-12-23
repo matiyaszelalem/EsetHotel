@@ -1,18 +1,22 @@
-import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { queryOne } from '@/lib/db'
+import { calculateBookingQuote, generateReferenceId, validateStayDates } from '@/lib/booking-utils'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_mock', { apiVersion: '2026-05-27.dahlia' })
-
-function generateReferenceId(): string {
-  const part1 = crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase()
-  const part2 = crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase()
-  return `ESH-${part1}-${part2}`
+function getStripeClient(): Stripe {
+  const key = process.env.STRIPE_SECRET_KEY
+  if (!key) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('STRIPE_SECRET_KEY environment variable is required in production')
+    }
+    return new Stripe('sk_test_mock', { apiVersion: '2026-08-26.dahlia' })
+  }
+  return new Stripe(key, { apiVersion: '2026-08-26.dahlia' })
 }
 
 export async function POST(req: Request) {
   try {
+    const stripe = getStripeClient()
     const body = await req.json()
     const { roomSlug, checkIn, checkOut, guests, guestName, guestEmail, guestPhone, specialRequests, promoCode } = body
 
@@ -20,21 +24,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    const checkInDate = new Date(checkIn)
-    const checkOutDate = new Date(checkOut)
-
-    if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) {
-      return NextResponse.json({ error: 'Invalid date format' }, { status: 400 })
+    const dateCheck = validateStayDates(checkIn, checkOut)
+    if (!dateCheck.valid) {
+      return NextResponse.json({ error: dateCheck.error }, { status: 400 })
     }
-
-    if (checkOutDate <= checkInDate) {
-      return NextResponse.json({ error: 'Check-out must be after check-in' }, { status: 400 })
-    }
-
-    const nights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / 86400000)
-    if (nights < 1) {
-      return NextResponse.json({ error: 'Minimum stay is 1 night' }, { status: 400 })
-    }
+    const { checkIn: checkInDate, checkOut: checkOutDate, nights } = dateCheck
 
     const settings = await queryOne<{ tax_rate: number }>(
       'SELECT tax_rate FROM hotel_settings LIMIT 1'
@@ -57,7 +51,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Room capacity exceeded (max ${roomType.capacity} guests)` }, { status: 400 })
     }
 
-    let subtotal = nights * roomType.base_price
+    const availableRoom = await queryOne<{ id: string }>(
+      `SELECT r.id FROM room r
+       WHERE r.room_type_id = $1
+         AND r.status != 'MAINTENANCE'
+         AND NOT EXISTS (
+           SELECT 1 FROM booking_room br
+           JOIN booking b ON b.id = br.booking_id
+           WHERE br.room_id = r.id
+             AND b.status NOT IN ('CANCELLED', 'NO_SHOW', 'CHECKED_OUT')
+             AND b.check_in < $3
+             AND b.check_out > $2
+         )
+       LIMIT 1`,
+      [roomType.id, checkInDate.toISOString(), checkOutDate.toISOString()]
+    )
+
+    if (!availableRoom) {
+      return NextResponse.json({ error: 'No rooms available for the selected dates' }, { status: 409 })
+    }
+
+    let discountType: string | null = null
+    let discountValue: number | null = null
     let appliedPromoCode: string | null = null
 
     if (promoCode) {
@@ -71,17 +86,19 @@ export async function POST(req: Request) {
         [promoCode]
       )
       if (promo) {
-        if (promo.discount_type === 'PERCENTAGE') {
-          subtotal = parseFloat((subtotal * (1 - promo.value / 100)).toFixed(2))
-        } else if (promo.discount_type === 'FIXED') {
-          subtotal = Math.max(0, subtotal - promo.value)
-        }
+        discountType = promo.discount_type
+        discountValue = promo.value
         appliedPromoCode = promoCode
       }
     }
 
-    const taxes = subtotal * taxRate
-    const totalPrice = parseFloat((subtotal + taxes).toFixed(2))
+    const { totalPrice } = calculateBookingQuote({
+      nights,
+      basePrice: Number(roomType.base_price),
+      taxRate,
+      discountType,
+      discountValue,
+    })
     const referenceId = generateReferenceId()
 
     const session = await stripe.checkout.sessions.create({
@@ -105,8 +122,8 @@ export async function POST(req: Request) {
       metadata: {
         referenceId,
         roomSlug,
-        checkIn,
-        checkOut,
+        checkIn: checkInDate.toISOString(),
+        checkOut: checkOutDate.toISOString(),
         guests: String(guestCount),
         guestName,
         guestEmail,

@@ -65,7 +65,7 @@ export default function FrontDeskRoomBoard() {
 
       fetchRooms()
     } catch (err: any) {
-      alert(err.message || 'An error occurred')
+      setError(err.message || 'An error occurred')
     }
   }
 

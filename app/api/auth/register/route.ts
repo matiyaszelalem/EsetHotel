@@ -10,9 +10,13 @@ export async function POST(req: Request) {
     if (!name || !email || !password) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
+    if (String(password).length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
+    }
 
+    const normalizedEmail = String(email).trim().toLowerCase()
     const existingUser = await queryOne<{ id: string }>(
-      'SELECT id FROM "user" WHERE email = $1', [email]
+      'SELECT id FROM "user" WHERE LOWER(email) = LOWER($1)', [normalizedEmail]
     )
 
     if (existingUser) {
@@ -31,7 +35,7 @@ export async function POST(req: Request) {
       `INSERT INTO "user" (name, email, password_hash, role, phone)
        VALUES ($1, $2, $3, 'GUEST', $4)
        RETURNING id, name, email, role, phone`,
-      [name, email, hashedPassword, phone || null]
+      [String(name).trim(), normalizedEmail, hashedPassword, phone || null]
     )
 
     return NextResponse.json({

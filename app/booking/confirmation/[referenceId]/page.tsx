@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CheckCircle, Calendar, Users, MapPin, ArrowRight } from 'lucide-react'
+import { Logo } from '@/components/ui/logo'
 import { notFound } from 'next/navigation'
 import { getEtbRate, formatDualPriceCompact } from '@/lib/dual-pricing'
 import { queryOne, query } from '@/lib/db'
@@ -66,6 +67,9 @@ export default async function BookingConfirmationPage({
         <div className="rounded-[24px] bg-card border border-border shadow-sm overflow-hidden text-center">
 
           <div className="bg-primary/10 py-12 px-6 flex flex-col items-center">
+            <Link href="/" className="mb-6">
+              <Logo />
+            </Link>
             <div className="h-20 w-20 rounded-full bg-primary flex items-center justify-center mb-6">
               <CheckCircle size={40} className="text-primary-foreground" />
             </div>

@@ -108,6 +108,7 @@ export default function GuestProfilePage() {
             </label>
             <input
               type="text"
+              autoComplete="name"
               required
               value={profile.name}
               onChange={(e) => setProfile(prev => ({ ...prev, name: e.target.value }))}
@@ -121,6 +122,7 @@ export default function GuestProfilePage() {
             </label>
             <input
               type="email"
+              autoComplete="email"
               disabled
               value={profile.email}
               className="w-full text-sm rounded-lg border border-slate-200 bg-muted px-3.5 py-2.5 text-muted-foreground cursor-not-allowed outline-none"
@@ -134,6 +136,8 @@ export default function GuestProfilePage() {
             </label>
             <input
               type="tel"
+              autoComplete="tel"
+              inputMode="tel"
               value={profile.phone}
               onChange={(e) => setProfile(prev => ({ ...prev, phone: e.target.value }))}
               className="w-full text-sm rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 focus:bg-white focus:border-primary focus:outline-none transition-all"

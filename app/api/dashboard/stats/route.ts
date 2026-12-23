@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { query, queryOne } from '@/lib/db'
+import { requireStaff } from '@/lib/auth'
 
 export async function GET() {
+  const auth = await requireStaff()
+  if (auth.error) return auth.error
+
   try {
     const today = new Date().toISOString().split('T')[0]
 
@@ -90,7 +94,7 @@ export async function GET() {
       occupiedRooms: occupiedRoomsCount,
       recentBookings: bookingsWithRooms,
     })
-    response.headers.set('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
+    response.headers.set('Cache-Control', 'private, no-store')
     return response
   } catch (error: any) {
     console.error('Error in dashboard stats:', error)
